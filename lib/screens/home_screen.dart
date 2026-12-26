@@ -1,123 +1,187 @@
 import 'package:flutter/material.dart';
 
-import '../models/exam.dart';
-import '../widgets/exam_card.dart';
-import 'exam_detail_screen.dart';
+import '../models/category.dart';
+import '../models/meal_detail.dart';
+import '../services/meal_service.dart';
+import '../widgets/category_card.dart';
+import 'category_meals_screen.dart';
+import 'meal_detail_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  static final List<Exam> _exams = [
-    Exam(
-      subjectName: 'Математика I',
-      dateTime: DateTime(2025, 10, 8, 9, 0),
-      rooms: const ['АМФ 1', 'АМФ 2'],
-    ),
-    Exam(
-      subjectName: 'Програмирање',
-      dateTime: DateTime(2025, 11, 12, 10, 30),
-      rooms: const ['Лабораторија 2', 'Лабораторија 4'],
-    ),
-    Exam(
-      subjectName: 'Структури на податоци',
-      dateTime: DateTime(2026, 1, 20, 12, 0),
-      rooms: const ['Б1', 'Б2'],
-    ),
-    Exam(
-      subjectName: 'Бази на податоци',
-      dateTime: DateTime(2026, 4, 15, 9, 30),
-      rooms: const ['T-3', 'T-4'],
-    ),
-    Exam(
-      subjectName: 'Оперативни системи',
-      dateTime: DateTime(2026, 9, 18, 11, 0),
-      rooms: const ['АМФ 3'],
-    ),
-    Exam(
-      subjectName: 'Компјутерски мрежи',
-      dateTime: DateTime(2027, 1, 9, 10, 0),
-      rooms: const ['Б3', 'Б4'],
-    ),
-    Exam(
-      subjectName: 'Вештачка интелигенција',
-      dateTime: DateTime(2027, 1, 21, 13, 0),
-      rooms: const ['АМФ 1'],
-    ),
-    Exam(
-      subjectName: 'Софтверско инженерство',
-      dateTime: DateTime(2027, 2, 5, 9, 0),
-      rooms: const ['T-1', 'T-2'],
-    ),
-    Exam(
-      subjectName: 'Web програмирање',
-      dateTime: DateTime(2027, 2, 18, 11, 30),
-      rooms: const ['Лабораторија 1', 'Лабораторија 3'],
-    ),
-    Exam(
-      subjectName: 'Безбедност на информации',
-      dateTime: DateTime(2027, 3, 4, 12, 0),
-      rooms: const ['АМФ 2'],
-    ),
-    Exam(
-      subjectName: 'Мобилни апликации',
-      dateTime: DateTime(2027, 3, 24, 10, 0),
-      rooms: const ['Лабораторија 5'],
-    ),
-    Exam(
-      subjectName: 'Дистрибуирани системи',
-      dateTime: DateTime(2027, 4, 12, 14, 0),
-      rooms: const ['АМФ 4', 'Б1'],
-    ),
-  ];
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final MealService _service = MealService();
+  final TextEditingController _searchController = TextEditingController();
+  List<Category> _categories = [];
+  List<Category> _filteredCategories = [];
+  bool _loading = true;
+  String? _error;
+  bool _openingRandom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final categories = await _service.fetchCategories();
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _filteredCategories = categories;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  void _filterCategories(String query) {
+    final normalized = query.trim().toLowerCase();
+    setState(() {
+      _filteredCategories = normalized.isEmpty
+          ? _categories
+          : _categories.where((category) {
+              return category.name.toLowerCase().contains(normalized) ||
+                  category.description.toLowerCase().contains(normalized);
+            }).toList();
+    });
+  }
+
+  Future<void> _openRandomMeal() async {
+    setState(() => _openingRandom = true);
+    try {
+      final MealDetail meal = await _service.fetchRandomMeal();
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MealDetailScreen(meal: meal),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не може да се вчита рецептот: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _openingRandom = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final List<Exam> sortedExams = List<Exam>.from(_exams);
-    sortedExams.sort((Exam a, Exam b) => a.dateTime.compareTo(b.dateTime));
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Распоред за испити - 221168'),
+        title: const Text('TheMealDB рецепти'),
+        actions: [
+          IconButton(
+            tooltip: 'Рандом рецепт',
+            onPressed: _openingRandom ? null : _openRandomMeal,
+            icon: _openingRandom
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.shuffle),
+          ),
+        ],
       ),
-      body: ListView.builder(
-        itemCount: sortedExams.length,
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
-        itemBuilder: (BuildContext context, int index) {
-          final Exam exam = sortedExams[index];
-          return ExamCard(
-            exam: exam,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (BuildContext context) => ExamDetailScreen(
-                    exam: exam,
-                  ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? _ErrorView(message: _error!, onRetry: _loadCategories)
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: _filterCategories,
+                        decoration: InputDecoration(
+                          hintText: 'Пребарај категории',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _filterCategories('');
+                                  },
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          border: const OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: _filteredCategories.isEmpty
+                          ? const Center(child: Text('Нема пронајдени категории'))
+                          : ListView.builder(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              itemCount: _filteredCategories.length,
+                              itemBuilder: (context, index) {
+                                final category = _filteredCategories[index];
+                                return CategoryCard(
+                                  category: category,
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => CategoryMealsScreen(category: category),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          );
-        },
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.indigo,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            'Вкупно испити: ${sortedExams.length}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 48),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Обиди се повторно'),
             ),
-          ),
+          ],
         ),
       ),
     );

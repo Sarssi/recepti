@@ -1,13 +1,14 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:raspored_ispiti/main.dart';
 
 void main() {
-  testWidgets('App shows exam schedule', (WidgetTester tester) async {
+  testWidgets('App shows recipes title', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
-    expect(find.text('Распоред за испити - 221168'), findsOneWidget);
-    expect(find.text('Вкупно испити: 12'), findsOneWidget);
+    expect(find.text('TheMealDB рецепти'), findsOneWidget);
+    expect(find.byIcon(Icons.shuffle), findsOneWidget);
     expect(find.byType(MyApp), findsOneWidget);
   });
 }

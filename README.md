@@ -17,11 +17,11 @@ Flutter апликација за пребарување рецепти кори
 
 ```powershell
 flutter pub get
-flutter run
+flutter run -d chrome
 ```
 
-За Windows е потребен Visual Studio 2022 со workload **Desktop development
-with C++** и овозможен Windows Developer Mode.
+Апликацијата се стартува во Chrome. Потребен е Flutter SDK и инсталиран
+Google Chrome.
 
 ## Структура
 
